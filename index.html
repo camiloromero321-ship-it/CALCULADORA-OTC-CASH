@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OTC Cash Deal Checker Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .loader {
+            border-top-color: #3b82f6;
+            animation: spinner 0.6s linear infinite;
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 flex items-center gap-3">
+                    <i class="fa-solid fa-bolt-lightning text-amber-500"></i>
+                    OTC Spot Arbitrage
+                </h1>
+                <p class="text-slate-500 mt-1 text-sm">Cálculo optimizado basado 100% en el precio Spot.</p>
+            </div>
+            <div id="status-badge"></div>
+        </header>
+
+        <!-- TOP BAR: PRECIOS EFECTIVOS -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+            <div class="bg-slate-900 p-6 rounded-3xl shadow-xl text-white border border-slate-700">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Precio de Compra Neto</p>
+                        <p class="text-[10px] text-slate-500">Spot con Descuento + Gastos</p>
+                    </div>
+                    <i class="fa-solid fa-hand-holding-dollar opacity-40 text-2xl"></i>
+                </div>
+                <p id="eff-buy-price" class="text-4xl font-bold mono tracking-tight text-blue-400">0.00 COP</p>
+            </div>
+            <div class="bg-white p-6 rounded-3xl shadow-xl text-slate-900 border border-slate-200">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Precio de Venta Neto</p>
+                        <p class="text-[10px] text-slate-500 text-emerald-600 font-medium">Spot - Fee del Riel</p>
+                    </div>
+                    <i class="fa-solid fa-money-bill-transfer opacity-20 text-2xl text-emerald-600"></i>
+                </div>
+                <p id="eff-sell-price" class="text-4xl font-bold mono tracking-tight">0.00 COP</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Column 1: Inputs -->
+            <div class="lg:col-span-4 space-y-6">
+                <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-sm font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-sliders"></i> Parámetros
+                        </h2>
+                        <button onclick="fetchLiveSpot()" id="sync-btn" class="bg-blue-50 px-3 py-1.5 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-100 transition-colors flex items-center gap-2">
+                            <i class="fa-solid fa-rotate"></i> Actualizar Spot
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-5">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Monto de Operación</label>
+                            <div class="relative">
+                                <input id="amount" type="number" value="100000" oninput="calc()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-bold text-lg">
+                                <span class="absolute right-4 top-3.5 text-slate-400 text-xs font-bold uppercase">USDT</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Spot Referencia (USDT/COP)</label>
+                            <div class="relative">
+                                <input id="spot" type="number" value="3950.00" oninput="calc()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-bold text-lg">
+                                <div id="spot-loading" class="hidden absolute right-4 top-4">
+                                    <div class="loader w-4 h-4 border-2 border-slate-200 rounded-full"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-blue-600 uppercase mb-1 italic">Descuento %</label>
+                                <div class="relative">
+                                    <input id="disc" type="number" value="2.50" step="0.01" oninput="calc()" class="w-full px-4 py-3 bg-blue-50 border border-blue-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-bold text-blue-700">
+                                    <span class="absolute right-3 top-3.5 text-blue-300 font-bold">%</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Fee Riel %</label>
+                                <div class="relative">
+                                    <input id="fee" type="number" value="0.40" step="0.01" oninput="calc()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-bold">
+                                    <span class="absolute right-3 top-3.5 text-slate-300 font-bold">%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">Costos Adicionales</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Gastos Extra (COP Fijo)</label>
+                            <input id="extra" type="number" value="0" oninput="calc()" class="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Buffer %</label>
+                                <input id="buffer" type="number" value="0.30" step="0.01" oninput="calc()" class="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">H. Target %</label>
+                                <input id="healthy" type="number" value="0.50" step="0.01" oninput="calc()" class="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Column 2: Results -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- Main KPI Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-center">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Spread Neto / USDT</p>
+                        <p id="spread-val" class="text-3xl font-bold text-slate-800 mono">0 COP</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-center">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Utilidad Estimada</p>
+                        <p id="profit-val" class="text-3xl font-bold text-emerald-600 mono">$0</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-center">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">ROI Operativo</p>
+                        <p id="margin-val" class="text-3xl font-bold text-slate-800 mono">0.00%</p>
+                    </div>
+                </div>
+
+                <!-- Breakdown Table -->
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+                    <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                        <h2 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Desglose Operativo (Base Spot)</h2>
+                        <i class="fa-solid fa-circle-info text-slate-300"></i>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+                        <div class="p-8 space-y-4">
+                            <h3 class="text-xs font-bold text-blue-500 uppercase flex items-center gap-2">
+                                <i class="fa-solid fa-arrow-right-from-bracket"></i> Salida (Efectivo)
+                            </h3>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-500 italic">Precio Spot:</span>
+                                <span id="out-spot-ref" class="font-semibold mono">0</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-500 italic">Descuento aplicado:</span>
+                                <span id="out-disc-val" class="font-semibold text-blue-600 mono">0</span>
+                            </div>
+                            <div class="flex justify-between text-lg pt-2 border-t border-slate-50">
+                                <span class="font-bold">Total a Pagar:</span>
+                                <span id="out-cash-out" class="font-bold text-slate-800 mono">0</span>
+                            </div>
+                        </div>
+                        <div class="p-8 space-y-4">
+                            <h3 class="text-xs font-bold text-emerald-500 uppercase flex items-center gap-2">
+                                <i class="fa-solid fa-arrow-right-to-bracket"></i> Entrada (Banco)
+                            </h3>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-500 italic">USDT Finales:</span>
+                                <span id="out-net-usdt" class="font-semibold mono">0</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-500 italic">Costo Riel (Fee):</span>
+                                <span id="out-fee-val" class="font-semibold text-rose-500 mono">0</span>
+                            </div>
+                            <div class="flex justify-between text-lg pt-2 border-t border-slate-50">
+                                <span class="font-bold">Total a Recibir:</span>
+                                <span id="out-cash-in" class="font-bold text-emerald-600 mono">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strategic Insights -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-slate-900 rounded-3xl p-8 text-white shadow-xl relative overflow-hidden">
+                        <div class="absolute top-0 right-0 p-4 opacity-10">
+                            <i class="fa-solid fa-terminal text-6xl"></i>
+                        </div>
+                        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-6">Métricas de Decisión</h3>
+                        <div id="notes" class="text-xs space-y-4 mono text-slate-300"></div>
+                    </div>
+                    <div class="bg-blue-600 rounded-3xl p-8 text-white shadow-xl flex flex-col justify-center">
+                        <p class="text-xs font-bold uppercase tracking-widest mb-1 opacity-70">Descuento Mínimo (Break-even)</p>
+                        <p id="out-dbe" class="text-5xl font-bold mono tracking-tighter">0.00%</p>
+                        <p class="text-xs mt-4 leading-relaxed opacity-80">
+                            Este es el descuento mínimo que debes recibir del proveedor para no perder dinero después de fees y gastos operativos.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const formatCOP = (n) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n);
+        const formatNum = (n, d = 2) => new Intl.NumberFormat('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+        const formatPct = (x) => (x * 100).toFixed(2) + '%';
+
+        async function fetchLiveSpot() {
+            const spotInp = document.getElementById('spot');
+            const syncBtn = document.getElementById('sync-btn');
+            const loader = document.getElementById('spot-loading');
+
+            try {
+                loader.classList.remove('hidden');
+                syncBtn.disabled = true;
+
+                const [cryptoRes, fiatRes] = await Promise.all([
+                    fetch('https://min-api.cryptocompare.com/data/price?fsym=USDT&tsyms=USD'),
+                    fetch('https://open.er-api.com/v6/latest/USD')
+                ]);
+
+                const cryptoData = await cryptoRes.json();
+                const fiatData = await fiatRes.json();
+                
+                const usdtUsd = cryptoData.USD || 1;
+                const usdCop = fiatData.rates.COP || 3900;
+
+                const baseTrm = usdtUsd * usdCop;
+                // Aplicamos un spread de mercado P2P estándar (aprox 1.8% sobre TRM)
+                spotInp.value = (baseTrm * 1.018).toFixed(2); 
+                
+                calc();
+            } catch (e) {
+                console.error("Error API");
+            } finally {
+                loader.classList.add('hidden');
+                syncBtn.disabled = false;
+            }
+        }
+
+        function calc() {
+            const amount = parseFloat(document.getElementById('amount').value) || 0;
+            const spot = parseFloat(document.getElementById('spot').value) || 0;
+            const feePct = parseFloat(document.getElementById('fee').value) || 0;
+            const discPct = parseFloat(document.getElementById('disc').value) || 0;
+            const extra = parseFloat(document.getElementById('extra').value) || 0;
+            const bufferPct = parseFloat(document.getElementById('buffer').value) || 0;
+            const healthyOver = parseFloat(document.getElementById('healthy').value) || 0;
+
+            if (amount <= 0 || spot <= 0) return;
+
+            const fee = feePct / 100;
+            const disc = discPct / 100;
+            const buffer = bufferPct / 100;
+
+            // --- LÓGICA BASADA 100% EN SPOT ---
+            
+            // 1. Precio Neto Compra (OTC)
+            // Precio Compra = Spot * (1 - disc) + Gastos_Unitarios
+            const effectiveBuyPrice = (spot * (1 - disc)) + (extra / amount);
+
+            // 2. Precio Neto Venta (Riel)
+            // Precio Venta = Spot * (1 - fee)
+            const effectiveSellPrice = spot * (1 - fee);
+
+            // 3. Resultados
+            const spreadPerUsdt = effectiveSellPrice - effectiveBuyPrice;
+            const cashOut = amount * effectiveBuyPrice;
+            const cashIn = amount * effectiveSellPrice;
+            const profit = cashIn - cashOut;
+            const margin = profit / cashOut;
+
+            // 4. Break-even Discount (Punto de equilibrio)
+            // El descuento debe cubrir el Fee y los gastos extra
+            // d = fee + (extra / (amount * spot))
+            const dBe = fee + (extra / (amount * spot));
+            const dBeWithBuffer = dBe + buffer;
+
+            // UI Updates
+            document.getElementById('eff-buy-price').textContent = formatNum(effectiveBuyPrice) + ' COP';
+            document.getElementById('eff-sell-price').textContent = formatNum(effectiveSellPrice) + ' COP';
+            document.getElementById('spread-val').textContent = formatNum(spreadPerUsdt, 1) + ' COP';
+            document.getElementById('profit-val').textContent = formatCOP(profit);
+            document.getElementById('profit-val').className = `text-3xl font-bold mono ${profit >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
+            document.getElementById('margin-val').textContent = formatPct(margin);
+
+            document.getElementById('out-spot-ref').textContent = formatNum(spot) + ' COP';
+            document.getElementById('out-disc-val').textContent = '- ' + formatNum(spot * disc) + ' COP';
+            document.getElementById('out-cash-out').textContent = formatCOP(cashOut);
+            
+            document.getElementById('out-net-usdt').textContent = formatNum(amount * (1 - fee), 0) + ' USDT';
+            document.getElementById('out-fee-val').textContent = '- ' + formatNum(spot * fee) + ' COP/u';
+            document.getElementById('out-cash-in').textContent = formatCOP(cashIn);
+            
+            document.getElementById('out-dbe').textContent = formatPct(dBe);
+
+            // Status Logic
+            let statusHTML = '';
+            if (disc >= dBeWithBuffer + (healthyOver/100) && profit > 0) {
+                statusHTML = `<span class="px-6 py-2 bg-emerald-500 text-white rounded-full font-bold text-xs uppercase tracking-widest shadow-xl ring-4 ring-emerald-500/20">Excelente Margen</span>`;
+            } else if (disc >= dBeWithBuffer && profit > 0) {
+                statusHTML = `<span class="px-6 py-2 bg-amber-500 text-white rounded-full font-bold text-xs uppercase tracking-widest shadow-xl ring-4 ring-amber-500/20">Margen Ajustado</span>`;
+            } else {
+                statusHTML = `<span class="px-6 py-2 bg-rose-600 text-white rounded-full font-bold text-xs uppercase tracking-widest shadow-xl ring-4 ring-rose-600/20">No Recomendado</span>`;
+            }
+            document.getElementById('status-badge').innerHTML = statusHTML;
+
+            // Consola de métricas
+            document.getElementById('notes').innerHTML = `
+                <div class="flex justify-between items-center py-1">
+                    <span class="text-slate-500 italic">Spread Bruto:</span>
+                    <span class="text-white font-bold">${formatNum(spreadPerUsdt, 2)} COP</span>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                    <span class="text-slate-500 italic">Utilidad p/ millon:</span>
+                    <span class="text-emerald-400 font-bold">${formatCOP(profit / (cashOut/1000000))}</span>
+                </div>
+                <div class="flex justify-between items-center py-1">
+                    <span class="text-slate-500 italic">Descuento BE:</span>
+                    <span class="text-white">${formatPct(dBe)}</span>
+                </div>
+                <div class="flex justify-between items-center py-1 border-t border-white/10 mt-2 pt-2">
+                    <span class="text-slate-500 italic">Target Sano (+${healthyOver}%):</span>
+                    <span class="text-blue-400 font-bold">${formatPct(dBeWithBuffer + (healthyOver/100))}</span>
+                </div>
+            `;
+        }
+
+        window.onload = () => {
+            calc();
+        };
+    </script>
+</body>
+</html>
